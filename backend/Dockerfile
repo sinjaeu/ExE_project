@@ -15,4 +15,4 @@ COPY . .
 EXPOSE 8000
 
 # 컨테이너가 시작될 때 명령어 실행
-CMD ["fastapi", "run", "main.py", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

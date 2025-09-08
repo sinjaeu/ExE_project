@@ -9,12 +9,12 @@ services:
     environment:
       - DATABASE_URL=postgresql://root:password@postgres:5432/postgres
   
-  frontend:
-    build: ./frontend
-    ports:
-      - "3000:3000"
-    depends_on:
-      - backend
+  # frontend:
+  #   build: ./frontend
+  #   ports:
+  #     - "3000:3000"
+  #   depends_on:
+  #     - backend
   
   postgres:
     image: postgres
@@ -37,3 +37,63 @@ services:
     volumes:
       - ./redis/data:/data
       - ./redis/conf/redis.conf:/usr/local/etc/redis/redis.conf
+
+  influxdb:
+    image: influxdb:latest
+    container_name: influxdb2
+    ports:
+      - "8086:8086"
+    environment:
+      INFLUXDB_DB: exe_db
+      INFLUXDB_USER: exe_user
+      INFLUXDB_USER_PASSWORD: exe_password
+    volumes:
+      - ./data/influxdb:/var/lib/influxdb2
+
+  kafka:
+    build: ./kafka
+    ports:
+      - "9092:9092"
+      - "9093:9093"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_KRaft_MODE: "true"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://localhost:9092"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+  
+  spark-master:
+    build: ./spark
+    ports:
+      - "7077:7077"
+      - "8082:8082"
+    environment:
+      SPARK_MODE: master
+    volumes:
+      - ./spark/data:/app/data
+      - ./ml/models:/app/models
+
+
+  spark-worker:
+    build: ./spark
+    ports:
+      - "8081:8081"
+    environment:
+      SPARK_MODE: worker
+      SPARK_MASTER_URL: spark://spark-master:7077
+    depends_on:
+      - spark-master
+    volumes:
+      - ./spark/data:/app/data
+      - ./ml/models:/app/models
+
+  airflow:
+    build: ./airflow
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: postgresql://root:password@postgres:5432/postgres
+    depends_on:
+      - postgres
